@@ -1,8 +1,9 @@
 "use client"
 
 /**
- * Registration form, no login. Each submission goes to /api/register (app/api/register/route.ts),
- * which emails it to EVENT.registrationEmail through Gmail.
+ * Registration form, no login. Every field is emailed to the organisers, by one of two routes:
+ *  - EVENT.web3formsKey set (lib/event.ts): sent from the browser by Web3Forms. Easiest, no password needed.
+ *  - otherwise: sent by /api/register (app/api/register/route.ts) through Gmail with an App Password.
  */
 
 import { useState } from "react"
@@ -12,6 +13,53 @@ import { ArrowUpRightIcon, CheckIcon, LoaderCircleIcon } from "lucide-react"
 import { EVENT } from "@/lib/event"
 
 const FAILED = "That didn't go through. Check your connection and try again. Your answers are still filled in."
+
+/** Readable names for the email, in form order. */
+const LABELS: [string, string][] = [
+  ["team", "Team name"],
+  ["team_size", "Team size"],
+  ["name", "Full name"],
+  ["email", "Email"],
+  ["phone", "Phone"],
+  ["college", "College / institution"],
+  ["year", "Year & branch"],
+  ["ieee_member", "IEEE member"],
+  ["teammates", "Teammates"],
+  ["idea", "Idea"],
+  ["agreed_to_rules", "Agreed to rules"],
+]
+
+/** Option 1: Web3Forms, straight from the browser. Mail goes to the inbox the key was created for. */
+async function sendWithWeb3Forms(fields: Record<string, string>, signal: AbortSignal) {
+  const body: Record<string, string> = {
+    access_key: EVENT.web3formsKey,
+    subject: `${EVENT.name} registration: ${fields.team} (${fields.name})`,
+    from_name: `${EVENT.name} registrations`,
+    replyto: fields.email,
+    botcheck: fields._honey ?? "",
+  }
+  for (const [key, label] of LABELS) body[label] = fields[key] || "-"
+  const res = await fetch("https://api.web3forms.com/submit", {
+    method: "POST",
+    headers: { "Content-Type": "application/json", Accept: "application/json" },
+    body: JSON.stringify(body),
+    signal,
+  })
+  const json = (await res.json().catch(() => ({}))) as { success?: boolean; message?: string }
+  if (!res.ok || !json.success) throw new Error(json.message || FAILED)
+}
+
+/** Option 2: the site's own /api/register route, which sends through Gmail (needs GMAIL_* env vars). */
+async function sendWithGmailRoute(fields: Record<string, string>, signal: AbortSignal) {
+  const res = await fetch("/api/register", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(fields),
+    signal,
+  })
+  const json = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string }
+  if (!res.ok || !json.ok) throw new Error(json.message || FAILED)
+}
 
 type Status = { kind: "idle" } | { kind: "sending" } | { kind: "done" } | { kind: "error"; message: string }
 
@@ -44,14 +92,8 @@ export function RegisterForm() {
     const controller = new AbortController()
     const timer = window.setTimeout(() => controller.abort(), 30_000)
     try {
-      const res = await fetch("/api/register", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(fields),
-        signal: controller.signal,
-      })
-      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string }
-      if (!res.ok || !json.ok) throw new Error(json.message || FAILED)
+      if (EVENT.web3formsKey) await sendWithWeb3Forms(fields, controller.signal)
+      else await sendWithGmailRoute(fields, controller.signal)
       form.reset()
       setStatus({ kind: "done" })
     } catch (err) {

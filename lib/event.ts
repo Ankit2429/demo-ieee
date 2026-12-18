@@ -12,6 +12,12 @@ export const EVENT = {
   organiser: "BEC IEEE",
   /** Every registration is emailed here (sent by app/api/register/route.ts through Gmail). */
   registrationEmail: "greatmacro24@gmail.com",
+  /**
+   * Web3Forms access key: the easiest way to get registrations by email.
+   * Get one free at https://web3forms.com (enter greatmacro24@gmail.com, the key arrives by email) and paste it here.
+   * It is safe to be public. Leave it empty to send through Gmail instead (see .env.example).
+   */
+  web3formsKey: "",
   year: 2027,
   // TODO: replace with the real date, venue and details
   description:
