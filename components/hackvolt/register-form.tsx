@@ -1,9 +1,8 @@
 "use client"
 
 /**
- * Registration form, no login. Each submission is emailed to EVENT.registrationEmail through FormSubmit
- * (https://formsubmit.co), which needs no account or key. The very first submission sends a one-time
- * "Activate form" email to that inbox; once it's clicked, every registration arrives as a neat table.
+ * Registration form, no login. Each submission goes to /api/register (app/api/register/route.ts),
+ * which emails it to EVENT.registrationEmail through Gmail.
  */
 
 import { useState } from "react"
@@ -13,9 +12,8 @@ import { ArrowUpRightIcon, CheckIcon, LoaderCircleIcon } from "lucide-react"
 import { EVENT } from "@/lib/event"
 
 const FAILED = "That didn't go through. Check your connection and try again. Your answers are still filled in."
-const NOT_ACTIVE = "Registrations aren't switched on yet. The organisers have been told, so please try again a little later."
 
-type Status ={ kind: "idle" } | { kind: "sending" } | { kind: "done" } | { kind: "error"; message: string }
+type Status = { kind: "idle" } | { kind: "sending" } | { kind: "done" } | { kind: "error"; message: string }
 
 const input =
   "h-12 w-full border-0 border-b-2 border-white/20 bg-transparent px-0 text-lg outline-none transition-colors placeholder:text-muted-foreground/60 focus:border-[var(--hv-accent)]"
@@ -40,39 +38,28 @@ export function RegisterForm() {
     e.preventDefault()
     const form = e.currentTarget
     const fields = Object.fromEntries(new FormData(form).entries()) as Record<string, string>
-    // a bot filled the hidden field: pretend it worked and send nothing
-    if (fields._honey) {
-      form.reset()
-      setStatus({ kind: "done" })
-      return
-    }
-    const payload = {
-      ...fields,
-      _subject: `${EVENT.name} registration: ${fields.team || fields.name}`,
-      _template: "table",
-      _captcha: "false",
-    }
 
     setStatus({ kind: "sending" })
+    // give up after 30s so the button can never hang on "Sending" with no answer
+    const controller = new AbortController()
+    const timer = window.setTimeout(() => controller.abort(), 30_000)
     try {
-      const res = await fetch(`https://formsubmit.co/ajax/${EVENT.registrationEmail}`, {
+      const res = await fetch("/api/register", {
         method: "POST",
-        headers: { "Content-Type": "application/json", Accept: "application/json" },
-        body: JSON.stringify(payload),
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(fields),
+        signal: controller.signal,
       })
-      const json = (await res.json().catch(() => ({}))) as { success?: boolean | string; message?: string }
-      const ok = json.success === true || json.success === "true"
-      if (!res.ok || !ok) {
-        // Until the inbox owner clicks FormSubmit's one-time "Activate Form" link, every submission is refused like this
-        if (/activat/i.test(json.message ?? "")) throw new Error(NOT_ACTIVE)
-        throw new Error(json.message || FAILED)
-      }
+      const json = (await res.json().catch(() => ({}))) as { ok?: boolean; message?: string }
+      if (!res.ok || !json.ok) throw new Error(json.message || FAILED)
       form.reset()
       setStatus({ kind: "done" })
     } catch (err) {
-      // fetch itself throws a TypeError when the network is down or the request is blocked
-      const message = err instanceof Error && !(err instanceof TypeError) ? err.message : FAILED
-      setStatus({ kind: "error", message })
+      // fetch throws a TypeError when offline, and an AbortError when our 30s timer fires
+      const network = err instanceof TypeError || (err instanceof DOMException && err.name === "AbortError")
+      setStatus({ kind: "error", message: !network && err instanceof Error ? err.message : FAILED })
+    } finally {
+      window.clearTimeout(timer)
     }
   }
 

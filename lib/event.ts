@@ -10,7 +10,7 @@ export const EVENT = {
   name: "HackVolt",
   tagline: "24 hours. Full charge.",
   organiser: "BEC IEEE",
-  /** Every registration is emailed here (via FormSubmit). */
+  /** Every registration is emailed here (sent by app/api/register/route.ts through Gmail). */
   registrationEmail: "greatmacro24@gmail.com",
   year: 2027,
   // TODO: replace with the real date, venue and details

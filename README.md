@@ -13,7 +13,7 @@ npm run build && npm start   # production
 ## Where to change things
 
 - **All text, links, schedule, gallery photos and videos:** `lib/event.ts`
-- **Registration inbox:** `EVENT.registrationEmail` in `lib/event.ts`. Entries are sent by [FormSubmit](https://formsubmit.co). The first registration triggers a one-time "Activate Form" email to that inbox; click it or nothing arrives.
+- **Registration inbox:** `EVENT.registrationEmail` in `lib/event.ts`. Entries are emailed by `app/api/register/route.ts` through Gmail. Set `GMAIL_USER` and `GMAIL_APP_PASSWORD` (see `.env.example`) in `.env.local` locally and in your host's environment variables when deployed. Without them the form shows "Registrations aren't switched on yet".
 - **Your own photos/videos:** put them in `public/media/` and reference them as `/media/your-file.jpg`.
 
 ## Pages
