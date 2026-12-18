@@ -17,7 +17,7 @@ export const EVENT = {
    * Get one free at https://web3forms.com (enter greatmacro24@gmail.com, the key arrives by email) and paste it here.
    * It is safe to be public. Leave it empty to send through Gmail instead (see .env.example).
    */
-  web3formsKey: "",
+  web3formsKey: "eccec8f9-1079-4d82-b014-accea97b4914",
   year: 2027,
   // TODO: replace with the real date, venue and details
   description:

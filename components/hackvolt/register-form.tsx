@@ -88,16 +88,16 @@ export function RegisterForm() {
     const fields = Object.fromEntries(new FormData(form).entries()) as Record<string, string>
 
     setStatus({ kind: "sending" })
-    // give up after 30s so the button can never hang on "Sending" with no answer
+    // give up after 60s so the button can never hang on "Sending" with no answer (Web3Forms can take ~20s)
     const controller = new AbortController()
-    const timer = window.setTimeout(() => controller.abort(), 30_000)
+    const timer = window.setTimeout(() => controller.abort(), 60_000)
     try {
       if (EVENT.web3formsKey) await sendWithWeb3Forms(fields, controller.signal)
       else await sendWithGmailRoute(fields, controller.signal)
       form.reset()
       setStatus({ kind: "done" })
     } catch (err) {
-      // fetch throws a TypeError when offline, and an AbortError when our 30s timer fires
+      // fetch throws a TypeError when offline, and an AbortError when our 60s timer fires
       const network = err instanceof TypeError || (err instanceof DOMException && err.name === "AbortError")
       setStatus({ kind: "error", message: !network && err instanceof Error ? err.message : FAILED })
     } finally {
@@ -218,6 +218,11 @@ export function RegisterForm() {
                 </>
               )}
             </button>
+            {status.kind === "sending" ? (
+              <p role="status" className="text-sm text-white/60">
+                This can take up to half a minute. Please keep this page open.
+              </p>
+            ) : null}
             {status.kind === "error" ? (
               <p role="alert" className="text-sm font-medium text-[var(--hv-accent)]">
                 {status.message}
